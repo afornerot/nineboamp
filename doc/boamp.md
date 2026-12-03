@@ -145,34 +145,23 @@ elle ne les sélectionnera plus.
 Ensuite, `BoampFinderService::scoreAndQualify()` appelle le LLM pour évaluer
 la correspondance avec chaque produit du catalogue.
 
-**Score par produit** : le LLM attribue à chaque produit un score de 0 à 100
-(pondéré : adéquation fonctionnelle 40 %, métier 20 %, technique 20 %,
-potentiel commercial 10 %, complexité 10 %). Un produit qui ne correspond pas
-reçoit 0.
+**Score par produit** : le LLM attribue à chaque produit un score de 0 à 100,
+détaillé en cinq sous-scores (fonctionnel /40, métier /20, technique /20,
+commercial /10, complexité /10). Un produit qui ne correspond pas reçoit 0.
 
-**Score global** : calculé en PHP *après* la réponse du LLM, selon la formule :
-
-```
-base  = meilleur score parmi tous les produits
-bonus = Σ (score_produit - 50) × 0.15  pour chaque AUTRE produit avec score ≥ 50
-score = min(100, round(base + bonus))
-```
+**Score global** : c'est celui que renvoie le LLM, enregistré tel quel par
+`BoampFinderService::applyScoringResult()`. La consigne de `scoring.user.md`
+lui demande de reprendre le meilleur score produit, avec un bonus si plusieurs
+produits atteignent 50, plafonné à 100. Aucune formule n'est appliquée côté
+PHP : le score peut varier de quelques points d'un passage à l'autre.
 
 **Priorité** : `A` (score ≥ 80), `B` (60-79) ou `C` (< 60).
 
 **Logique** : un marché n'a besoin de correspondre qu'à **un seul** produit
-pour être pertinent. Si plusieurs produits matchent bien (score ≥ 50), le
-score global augmente grâce au bonus multi-produits. Cela reflète la
-visibilité du marché auprès de plusieurs services de l'entreprise.
+pour être pertinent.
 
-Exemples :
-
-| Produits | Calcul | Score |
-|---|---|:---:|
-| `[85]` | 85 + 0 | **85** |
-| `[85, 72]` | 85 + (72-50)×0.15 = 88.3 | **88** |
-| `[85, 72, 65]` | 85 + 3.3 + 2.25 | **90** |
-| `[90, 88, 85]` | 90 + 5.7 + 5.25 | **100** (capped) |
+Le détail de ce qui est transmis au LLM, avec les longueurs lues, est dans
+[`analyses.md`](analyses.md).
 
 Les résultats sont persistés en base (`market`, `market_product`).
 
@@ -188,7 +177,6 @@ Constantes exposées dans `BoampFinderService` :
 | `MAX_KEYWORDS` | 50 | Nombre maximum de mots-clés transmis à l'API |
 | `PAGE_SIZE` | 100 | Avis demandés par page à l'API |
 | `MAX_RESULTS` | 1000 | Nombre maximum d'avis lus par run (toutes pages confondues) |
-| Bonus multi-produits | 0.15 | Coefficient de bonus par produit additionnel (score ≥ 50) |
 
 Côté LLM, les quotas dépendent du provider configuré. Voir `ai.md`.
 
@@ -313,4 +301,5 @@ bin/console doctrine:query:sql "SELECT idweb, title, score, priority FROM market
 
 - [`crons.md`](crons.md) — déclenchement du cron `app:boamp:search`.
 - [`ai.md`](ai.md) — configuration du provider LLM.
+- [`analyses.md`](analyses.md) — ce que l'IA reçoit pour la note, le chat et le rapport.
 - [`fixtures.md`](fixtures.md) — chargement initial des fiches produits.

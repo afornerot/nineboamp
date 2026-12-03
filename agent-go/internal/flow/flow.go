@@ -198,6 +198,11 @@ func orDefault(v, def string) string {
 	return v
 }
 
+// maxProductDescriptionRunes est la longueur maximale d'une description courte
+// de produit : celle que visent les générateurs PHP (ProductSheetGenerator,
+// ProductMetadataExtractor) et que rappelle ContentDiagnostic.
+const maxProductDescriptionRunes = 300
+
 // formatProducts construit la liste markdown des produits (parité exacte
 // avec le formatage Python de process_score/process_report).
 func formatProducts(products []map[string]any, emptyFallback string) string {
@@ -219,7 +224,7 @@ func formatProducts(products []map[string]any, emptyFallback string) string {
 			b.WriteString(fmt.Sprintf(" (ID: %d)", id))
 		}
 		if desc != "" {
-			b.WriteString("\n  Description: " + truncateRunes(desc, 200))
+			b.WriteString("\n  Description: " + truncateRunes(desc, maxProductDescriptionRunes))
 		}
 		if keywords != "" {
 			b.WriteString("\n  Mots-clés: " + keywords)

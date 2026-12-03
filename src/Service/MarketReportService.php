@@ -65,7 +65,7 @@ class MarketReportService
             $products[] = [
                 'id' => $product->getId(),
                 'name' => $product->getName(),
-                'description' => mb_substr($product->getDescription() ?? '', 0, 200),
+                'description' => mb_substr($product->getDescription() ?? '', 0, 300),
                 'keywords' => $product->getKeywords() ?? '',
                 'sectors' => $product->getSectors() ?? '',
             ];

@@ -547,3 +547,20 @@ func TestCompanyContextMissingLeavesNoPlaceholder(t *testing.T) {
 		t.Errorf("mention de repli absente : %q", system)
 	}
 }
+
+// La description courte d'un produit est lue en entier jusqu'à sa longueur
+// maximale (300), et coupée au-delà.
+func TestFormatProductsDescriptionLimit(t *testing.T) {
+	full := strings.Repeat("é", maxProductDescriptionRunes)
+	out := formatProducts([]map[string]any{
+		{"id": float64(1), "name": "Pile", "description": full},
+		{"id": float64(2), "name": "Long", "description": full + "FIN"},
+	}, "")
+
+	if got := strings.Count(out, "Description: "+full+"\n"); got != 2 {
+		t.Fatalf("descriptions lues sur %d caractères attendues 2 fois, obtenu %d", maxProductDescriptionRunes, got)
+	}
+	if strings.Contains(out, "FIN") {
+		t.Fatal("la description au-delà de la limite doit être coupée")
+	}
+}

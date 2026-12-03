@@ -1,0 +1,692 @@
+{% extends 'base.html.twig' %}
+
+{% block title %} = {{ title }}{% endblock %}
+
+{#
+    Page d'aide destinée aux commerciaux : ce que l'IA reçoit pour chaque analyse.
+    Les limites citées (300, 2 000, 4 000 caractères, 30 jours…) viennent du code :
+    la correspondance est tenue dans doc/analyses.md, à mettre à jour ensemble.
+#}
+
+{% set exempleMotsCles = diagnostic.keywords|length >= 4
+    ? diagnostic.keywords|slice(0, 6)
+    : ['logiciel libre', 'hébergement', 'portail', 'formation', 'messagerie', 'SSO'] %}
+
+{% set sections = [
+    'De quoi on parle ?', 'Le périmètre et les lots', 'Contraintes imposées', 'Analyse technique',
+    'Nos forces', 'Produits à mettre en avant', 'Les risques', 'Calendrier',
+    'Éléments financiers', 'Recommandation finale',
+] %}
+
+{# Qui écrit le contenu : vous (réglable), boamp (l'annonce), auto (calculé par l'application). #}
+{% set vues = {
+    note: {
+        label: 'La note',
+        icon: 'fa-gauge-high',
+        resume: 'Une seule lecture, sans recherche. L\'IA répond avec ce qu\'on lui met sous les yeux, rien de plus.',
+        groupes: [
+            {titre: 'Elle reçoit', type: 'recu', items: [
+                {qui: 'vous', t: 'Les compétences de l\'entreprise', d: 'Toutes les lignes actives : présentation, savoir-faire, offre, « ce que nous ne faisons pas ».'},
+                {qui: 'boamp', t: 'L\'annonce du marché', d: 'Titre, acheteur, montant, date limite et les 2 000 premiers caractères de la description.'},
+                {qui: 'vous', t: 'Chaque produit, en résumé', d: 'Nom, 300 premiers caractères de la description courte, mots-clés et secteurs cibles.'},
+            ]},
+            {titre: 'Elle ne voit pas', type: 'absent', items: [
+                {t: 'La fiche produit complète', d: 'Un argument qui n\'existe que dans la fiche ne pèse pas dans la note.'},
+                {t: 'Les pièces du marché', d: 'CCTP, règlement de consultation, bordereaux : jamais lus à cette étape.'},
+                {t: 'Vos échanges et vos notes', d: 'Chat, commentaire et statut du marché n\'entrent pas dans la note.'},
+            ]},
+            {titre: 'Elle rend', type: 'rendu', items: [
+                {t: 'Une note sur 100 et une priorité', d: 'A à partir de 80, B à partir de 60, C en dessous.'},
+                {t: 'Une explication en trois phrases', d: 'Appuyée sur des éléments de l\'annonce.'},
+                {t: 'Une note par produit', d: 'Avec sa justification et cinq sous-notes.'},
+            ]},
+        ],
+    },
+    chat: {
+        label: 'Le chat',
+        icon: 'fa-comments',
+        resume: 'Ici l\'IA peut chercher elle-même : jusqu\'à dix allers-retours dans les pièces et le catalogue avant de répondre.',
+        groupes: [
+            {titre: 'Elle reçoit d\'office', type: 'recu', items: [
+                {qui: 'vous', t: 'Les compétences de l\'entreprise', d: 'Les mêmes lignes que pour la note.'},
+                {qui: 'boamp', t: 'Le résumé du marché', d: 'Titre, acheteur, montant, date limite, lien, et les 1 000 premiers caractères de la description.'},
+                {qui: 'auto', t: 'La note et les trois meilleurs produits', d: 'Avec la justification de chacun, telle que produite à la notation.'},
+                {qui: 'vous', t: 'Les dix derniers messages', d: 'Au-delà, l\'IA a oublié le début de la conversation.'},
+            ]},
+            {titre: 'Elle va chercher si besoin', type: 'cherche', items: [
+                {qui: 'vous', t: 'Des passages dans les pièces déposées', d: 'Recherche dans les documents du marché une fois indexés.'},
+                {qui: 'vous', t: 'La fiche complète d\'un produit', d: 'Description, mots-clés, secteurs et toute la fiche.'},
+                {qui: 'auto', t: 'La liste des pièces et des produits', d: 'Pour savoir où chercher.'},
+            ]},
+            {titre: 'Elle ne voit pas', type: 'absent', items: [
+                {t: 'Une pièce non déposée', d: 'Ou pas encore indexée : elle n\'existe pas pour l\'IA.'},
+                {t: 'Les autres marchés', d: 'Chaque conversation est limitée à son marché.'},
+                {t: 'Le commentaire et le statut', d: 'Ce sont vos notes, pas les siennes.'},
+            ]},
+        ],
+    },
+    rapport: {
+        label: 'Le rapport',
+        icon: 'fa-file-lines',
+        resume: 'L\'analyse la plus complète : dix sections imposées, des recherches dans les pièces, et un verdict GO, GO conditionnel ou NO-GO.',
+        groupes: [
+            {titre: 'Elle reçoit d\'office', type: 'recu', items: [
+                {qui: 'vous', t: 'Les compétences de l\'entreprise', d: 'Elles servent à juger ce qui est tenable pour nous.'},
+                {qui: 'boamp', t: 'L\'annonce du marché', d: 'Titre, acheteur, montant, date limite, date du jour et les 4 000 premiers caractères de la description.'},
+                {qui: 'auto', t: 'Les produits retenus à la notation', d: 'Nom, début de la description courte, mots-clés, secteurs.'},
+                {qui: 'vous', t: 'Tout le catalogue, en une ligne par produit', d: 'Nom et description courte.'},
+                {qui: 'vous', t: 'Les messages du chat marqués d\'une étoile', d: 'Les 50 derniers, 1 000 caractères chacun. Un message est étoilé par défaut.'},
+            ]},
+            {titre: 'Elle va chercher si besoin', type: 'cherche', items: [
+                {qui: 'vous', t: 'Les contraintes et les dates dans les pièces', d: 'Règlement de consultation, CCAP, CCTP : c\'est là qu\'elle trouve présence sur site, astreintes, références exigées, calendrier.'},
+                {qui: 'vous', t: 'La fiche complète des produits', d: 'Pour étayer la section « Produits à mettre en avant ».'},
+            ]},
+            {titre: 'Elle ne voit pas', type: 'absent', items: [
+                {t: 'Une pièce non déposée', d: 'Sans pièces, le rapport le dit et s\'en tient à l\'annonce.'},
+                {t: 'Les messages sans étoile', d: 'Retirez l\'étoile de ce qui ne doit pas orienter le rapport.'},
+                {t: 'Le commentaire et le statut', d: 'Ils ne sont pas transmis.'},
+            ]},
+        ],
+    },
+} %}
+
+{% set leviers = [
+    {icon: 'fa-tags', t: 'Mots-clés du produit', ou: 'Produits', route: 'app_product_list', effets: ['Détection', 'Note'],
+     d: 'Ils forment la requête envoyée au BOAMP. Un marché qui ne contient aucun de vos mots-clés n\'est jamais vu. Trop généraux, ils ramènent du bruit ; la recherche porte sur des mots entiers.'},
+    {icon: 'fa-align-left', t: 'Description courte', ou: 'Produits', route: 'app_product_list', effets: ['Note'],
+     d: 'Seule description lue pour noter, et seulement ses 300 premiers caractères. Dites d\'abord ce que fait le produit et pour qui.'},
+    {icon: 'fa-bullseye', t: 'Secteurs cibles', ou: 'Produits', route: 'app_product_list', effets: ['Note'],
+     d: 'Ils aident l\'IA à rapprocher le produit du type d\'acheteur : collectivités, éducation, santé…'},
+    {icon: 'fa-file-lines', t: 'Fiche produit', ou: 'Produits', route: 'app_product_list', effets: ['Chat', 'Rapport'],
+     d: 'Ouverte par l\'IA quand elle argumente. Elle sert aussi à proposer des mots-clés quand le champ est vide.'},
+    {icon: 'fa-award', t: 'Compétences et exclusions', ou: 'Compétences', route: 'app_competence', effets: ['Note', 'Chat', 'Rapport'],
+     d: 'Lues à chaque analyse. « Ce que nous ne faisons pas » est le moyen le plus direct d\'écarter les marchés hors sujet.'},
+    {icon: 'fa-paperclip', t: 'Pièces du marché', ou: 'Fiche du marché', route: 'app_market_list', effets: ['Chat', 'Rapport'],
+     d: 'Déposez le règlement, le CCAP et le CCTP avant de demander un rapport : contraintes et calendrier en sortent.'},
+    {icon: 'fa-star', t: 'Étoiles du chat', ou: 'Fiche du marché', route: 'app_market_list', effets: ['Rapport'],
+     d: 'Les messages étoilés sont repris dans le rapport. Gardez l\'étoile sur ce qui compte, retirez-la du reste.'},
+] %}
+
+{% block localstyle %}
+<style>
+    .aide {
+        --a-vous: var(--bs-success);
+        --a-boamp: var(--bs-info);
+        --a-auto: var(--bs-secondary-color);
+        --a-ia: var(--bs-warning);
+        --a-surface: color-mix(in srgb, var(--bs-body-color) 5%, var(--bs-body-bg));
+        --a-raised: color-mix(in srgb, var(--bs-body-color) 10%, var(--bs-body-bg));
+        --a-line: color-mix(in srgb, var(--bs-body-color) 16%, transparent);
+        line-height: 1.55;
+    }
+    /* Le thème colore titres et gras en orange : ici l'orange est réservé à l'IA. */
+    .aide h1, .aide h3, .aide b, .aide strong { color: var(--bs-body-color); }
+    .aide h1 { font-size: clamp(1.7rem, 3.4vw, 2.5rem); font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+    .aide h2 { font-size: 1.45rem; font-weight: 700; margin: 0 0 .35rem; text-wrap: balance; }
+    .aide .lede { font-size: 1.1rem; max-width: 62ch; color: var(--bs-secondary-color); }
+    .aide .bloc { margin-top: 3.25rem; }
+    .aide .bloc > p.intro { max-width: 70ch; color: var(--bs-secondary-color); margin-bottom: 1.25rem; }
+    .aide .eyebrow { font-size: .75rem; letter-spacing: .09em; text-transform: uppercase; color: var(--a-ia); font-weight: 700; }
+
+    /* Légende : la couleur dit qui écrit le contenu */
+    .aide .qui { display: inline-flex; align-items: center; gap: .4rem; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+    .aide .qui::before { content: ''; width: .6rem; height: .6rem; border-radius: 50%; background: var(--c); }
+    .aide .qui-vous { --c: var(--a-vous); }
+    .aide .qui-boamp { --c: var(--a-boamp); }
+    .aide .qui-auto { --c: var(--a-auto); }
+    .aide .legende { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; margin-bottom: 1rem; }
+
+    /* ---------- Le film ---------- */
+    .film { background: var(--a-surface); border: 1px solid var(--a-line); border-radius: 14px; overflow: hidden; margin-top: 1.75rem; }
+    .film-segs { display: flex; gap: 6px; padding: 14px 16px 0; }
+    .film-seg { flex: 1; height: 16px; padding: 6px 0; background: none; border: 0; cursor: pointer; }
+    .film-seg i { display: block; height: 4px; border-radius: 2px; background: var(--a-line); overflow: hidden; }
+    .film-seg i span { display: block; height: 100%; width: 0; background: var(--a-ia); }
+    .film-seg.is-done i span, .film.is-static .film-seg.is-active i span { width: 100%; }
+    .film-seg.is-active i span { animation: aide-fill var(--scene-time, 10s) linear forwards; }
+    .film-seg:focus-visible { outline: 2px solid var(--a-ia); outline-offset: 2px; border-radius: 4px; }
+    .film.is-paused * { animation-play-state: paused !important; }
+
+    .film-stage { display: grid; }
+    .film-scene { grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.5rem 2.5rem; align-items: center;
+        padding: 1.5rem 2rem 1.75rem; opacity: 0; visibility: hidden; transition: opacity .35s; }
+    .film-scene.is-active { opacity: 1; visibility: visible; }
+    .scene-visual { min-height: 290px; display: flex; align-items: center; justify-content: center; }
+    .scene-text .scene-step { font-size: .75rem; letter-spacing: .09em; text-transform: uppercase; color: var(--a-ia); font-weight: 700; }
+    .scene-text h3 { font-size: 1.35rem; font-weight: 700; margin: .3rem 0 .6rem; text-wrap: balance; }
+    .scene-text p { margin: 0; color: var(--bs-secondary-color); }
+    .scene-text p + p { margin-top: .6rem; }
+    .scene-text strong { color: var(--bs-body-color); }
+
+    .film-bar { display: flex; align-items: center; gap: .5rem; padding: .6rem 1rem; border-top: 1px solid var(--a-line); }
+    .film-bar button { background: none; border: 0; color: var(--bs-body-color); width: 2.25rem; height: 2.25rem; border-radius: 50%; }
+    .film-bar button:hover { background: var(--a-raised); }
+    .film-bar button:focus-visible { outline: 2px solid var(--a-ia); }
+    .film-bar .film-count { margin-left: auto; font-size: .85rem; color: var(--bs-secondary-color); font-variant-numeric: tabular-nums; }
+
+    /* Apparitions : l'état par défaut est l'état final, l'animation part de « from ». */
+    .film-scene.is-active .pop { animation: aide-pop .55s cubic-bezier(.2, .8, .3, 1) both; animation-delay: calc(var(--d, 0) * 1s); }
+    @keyframes aide-pop { from { opacity: 0; transform: translateY(14px) scale(.95); } }
+    @keyframes aide-fill { from { width: 0; } to { width: 100%; } }
+
+    .v-chip { display: inline-block; padding: .3rem .7rem; border-radius: 99px; font-size: .85rem; font-weight: 600;
+        border: 1px solid color-mix(in srgb, var(--a-vous) 55%, transparent); background: color-mix(in srgb, var(--a-vous) 14%, transparent); }
+    .v-box { background: var(--a-raised); border: 1px solid var(--a-line); border-radius: 10px; padding: .8rem .9rem; }
+    .v-box > b { display: block; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--bs-secondary-color); margin-bottom: .5rem; }
+    .v-arrow { color: var(--bs-secondary-color); font-size: 1.3rem; flex: none; }
+    .v-row { display: flex; align-items: center; gap: 1rem; width: 100%; }
+
+    /* Scène 1 : détection */
+    .v-detect .v-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .v-detect .v-box { flex: 1; }
+    .v-avis { display: grid; gap: .35rem; }
+    .v-avis span { height: .7rem; border-radius: 3px; background: var(--a-line); }
+    .v-avis span.hit { background: var(--a-boamp); }
+    .film-scene.is-active .v-avis span.hit { animation: aide-hit .6s both; animation-delay: calc(var(--d, 0) * 1s); }
+    @keyframes aide-hit { from { background: var(--a-line); transform: scaleX(.6); transform-origin: left; } }
+
+    /* Scène 2 : tri */
+    .v-tri { width: 100%; }
+    .v-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: .5rem; }
+    .v-tiles span { aspect-ratio: 4 / 3; border-radius: 6px; background: var(--a-raised); border: 1px solid var(--a-line); display: grid; place-items: center; font-size: .85rem; }
+    .v-tiles .late, .v-tiles .done { opacity: .28; }
+    .v-tiles .keep { border-color: var(--a-ia); background: color-mix(in srgb, var(--a-ia) 16%, transparent); color: var(--a-ia); }
+    .film-scene.is-active .v-tiles .late { animation: aide-dim .6s both 1.6s; }
+    .film-scene.is-active .v-tiles .done { animation: aide-dim .6s both 3.4s; }
+    .film-scene.is-active .v-tiles .keep { animation: aide-keep .6s both 5.2s; }
+    @keyframes aide-dim { from { opacity: 1; } }
+    @keyframes aide-keep { from { border-color: var(--a-line); background: var(--a-raised); color: transparent; } }
+    .v-tri ul { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: .35rem; font-size: .9rem; }
+    .v-tri li i { width: 1.4rem; color: var(--bs-secondary-color); }
+    .v-tri li.ok i { color: var(--a-ia); }
+
+    /* Scène 3 : note */
+    .v-note .v-inputs { display: grid; gap: .5rem; flex: 1; }
+    .v-input { border-left: 4px solid var(--c); background: var(--a-raised); border-radius: 0 8px 8px 0; padding: .5rem .75rem; }
+    .v-input b { display: block; font-size: .92rem; }
+    .v-input small { color: var(--bs-secondary-color); }
+    @property --p { syntax: '<number>'; inherits: false; initial-value: 85; }
+    .v-gauge { --p: 85; flex: none; width: 128px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+        background: conic-gradient(var(--a-ia) calc(var(--p) * 1%), var(--a-line) 0); }
+    .film-scene.is-active .v-gauge { animation: aide-gauge 1.4s cubic-bezier(.3, .7, .2, 1) both 3s; }
+    @keyframes aide-gauge { from { --p: 0; } }
+    .v-gauge div { width: 100px; aspect-ratio: 1; border-radius: 50%; background: var(--a-surface); display: grid; place-items: center; text-align: center; line-height: 1.1; }
+    .v-gauge b { font-size: 2rem; font-variant-numeric: tabular-nums; }
+    .v-gauge small { display: block; font-size: .72rem; color: var(--bs-secondary-color); }
+
+    /* Scène 4 : chat */
+    .v-chat { width: 100%; display: grid; gap: .6rem; }
+    .v-bubble { max-width: 85%; padding: .6rem .85rem; border-radius: 14px; font-size: .92rem; }
+    .v-bubble.me { justify-self: end; background: var(--bs-primary); color: #fff; border-bottom-right-radius: 4px; }
+    .v-bubble.ia { background: var(--a-raised); border: 1px solid var(--a-line); border-bottom-left-radius: 4px; }
+    .v-tools { display: flex; flex-wrap: wrap; gap: .4rem; font-size: .8rem; color: var(--bs-secondary-color); }
+    .v-tools span { border: 1px dashed var(--a-line); border-radius: 6px; padding: .2rem .55rem; }
+    .v-tools i { color: var(--a-ia); margin-right: .3rem; }
+
+    /* Scène 5 : rapport */
+    .v-report { position: relative; width: min(100%, 320px); margin-right: 130px; background: var(--a-raised); border: 1px solid var(--a-line); border-radius: 8px; padding: 1rem 1.1rem; }
+    .v-report ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; font-size: .84rem; }
+    .v-report li { display: flex; gap: .6rem; }
+    .v-report li span { color: var(--a-ia); font-variant-numeric: tabular-nums; font-weight: 700; }
+    .v-stamp { position: absolute; left: calc(100% - 22px); top: 38%; white-space: nowrap; rotate: -8deg; border: 3px solid var(--a-vous); color: var(--a-vous); background: var(--a-surface);
+        font-weight: 800; letter-spacing: .06em; padding: .3rem .7rem; border-radius: 6px; font-size: .95rem; }
+    .film-scene.is-active .v-stamp { animation: aide-stamp .45s cubic-bezier(.3, 1.6, .5, 1) both 6.2s; }
+    @keyframes aide-stamp { from { opacity: 0; scale: 1.8; } }
+
+    /* ---------- Ce que l'IA a sous les yeux ---------- */
+    .aide .nav-pills .nav-link { color: var(--bs-body-color); border: 1px solid var(--a-line); margin-right: .5rem; margin-bottom: .5rem; font-weight: 600; }
+    .aide .nav-pills .nav-link.active { background: var(--a-ia); border-color: var(--a-ia); color: #1a1a1a; }
+    .vue-resume { font-size: 1.05rem; max-width: 72ch; margin: .75rem 0 1.25rem; }
+    .vue-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; align-items: start; }
+    .vue-col { background: var(--a-surface); border: 1px solid var(--a-line); border-radius: 12px; padding: 1rem 1.1rem; }
+    .vue-col h3 { font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 .75rem; display: flex; align-items: center; gap: .5rem; }
+    .vue-col.absent { border-style: dashed; background: transparent; }
+    .vue-col.absent h3 { color: var(--bs-secondary-color); }
+    .vue-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .85rem; }
+    .vue-col li b { display: block; }
+    .vue-col li p { margin: .1rem 0 0; font-size: .9rem; color: var(--bs-secondary-color); }
+    .vue-col.absent li b { color: var(--bs-secondary-color); text-decoration: line-through; text-decoration-color: var(--a-line); }
+
+    /* ---------- Lire une note ---------- */
+    .bareme { display: flex; gap: 3px; border-radius: 8px; overflow: hidden; }
+    .bareme div { flex: var(--w); background: color-mix(in srgb, var(--a-ia) var(--k), var(--a-raised)); padding: .55rem .6rem; min-width: 0; }
+    .bareme b { display: block; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+    .bareme span { font-size: .8rem; display: block; overflow-wrap: anywhere; }
+    .prio { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .75rem; margin-top: 1rem; }
+    .prio div { border: 1px solid var(--a-line); border-radius: 10px; padding: .7rem .9rem; }
+    .prio b { font-size: 1.3rem; margin-right: .5rem; }
+
+    /* ---------- Leviers ---------- */
+    .leviers { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+    .levier { background: var(--a-surface); border: 1px solid var(--a-line); border-radius: 12px; padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .5rem; }
+    .levier h3 { font-size: 1.05rem; margin: 0; display: flex; align-items: center; gap: .6rem; }
+    .levier h3 i { color: var(--a-vous); width: 1.2rem; text-align: center; }
+    .levier p { margin: 0; font-size: .92rem; color: var(--bs-secondary-color); flex: 1; }
+    .levier .effets { display: flex; flex-wrap: wrap; gap: .3rem; }
+    .levier .effets span { font-size: .72rem; font-weight: 700; padding: .12rem .5rem; border-radius: 99px; background: var(--a-raised); border: 1px solid var(--a-line); }
+    .levier a { font-size: .88rem; font-weight: 600; }
+    .rappel { margin-top: 1rem; border-left: 4px solid var(--a-ia); background: var(--a-surface); border-radius: 0 10px 10px 0; padding: .85rem 1.1rem; max-width: 80ch; }
+
+    /* ---------- Diagnostic ---------- */
+    .diag-chiffres { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin-bottom: 1rem; }
+    .diag-chiffres div b { font-size: 1.6rem; font-variant-numeric: tabular-nums; margin-right: .35rem; }
+    .diag-chiffres div span { color: var(--bs-secondary-color); font-size: .9rem; }
+    .diag { list-style: none; margin: 0; padding: 0; border: 1px solid var(--a-line); border-radius: 12px; overflow: hidden; }
+    .diag li { display: grid; grid-template-columns: 2rem 1fr auto; gap: .25rem .75rem; padding: .85rem 1.1rem; align-items: start; }
+    .diag li + li { border-top: 1px solid var(--a-line); }
+    .diag li > i { font-size: 1.15rem; margin-top: .15rem; }
+    .diag li.ok > i { color: var(--a-vous); }
+    .diag li.ko > i { color: var(--a-ia); }
+    .diag li.ko { background: var(--a-surface); }
+    .diag p { margin: .15rem 0 0; font-size: .9rem; color: var(--bs-secondary-color); }
+    .diag .items { margin: .4rem 0 0; display: flex; flex-wrap: wrap; gap: .3rem; }
+    .diag .items span { font-size: .8rem; padding: .1rem .5rem; border-radius: 6px; background: var(--a-raised); border: 1px solid var(--a-line); }
+
+    .aide .accordion { --bs-accordion-bg: transparent; --bs-accordion-border-color: var(--a-line); --bs-accordion-active-bg: var(--a-surface); --bs-accordion-active-color: var(--bs-body-color); --bs-accordion-btn-focus-box-shadow: none; }
+    .aide .accordion-button { font-weight: 600; }
+    .aide .accordion-body { color: var(--bs-secondary-color); max-width: 80ch; }
+
+    @media (max-width: 800px) {
+        .film-scene { grid-template-columns: minmax(0, 1fr); padding: 1.25rem 1rem 1.5rem; }
+        .scene-visual { min-height: 0; }
+        .v-row { flex-direction: column; align-items: stretch; }
+        .v-arrow { align-self: center; rotate: 90deg; }
+        .v-gauge { align-self: center; }
+        .v-report { margin-right: 0; }
+        .v-stamp { position: static; display: inline-block; margin-top: .9rem; rotate: -3deg; }
+        .diag li { grid-template-columns: 2rem 1fr; }
+        .diag li > a { grid-column: 2; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .aide *, .aide *::before { animation: none !important; transition: none !important; }
+    }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="aide">
+    <span class="eyebrow">Mode d'emploi</span>
+    <h1>Ce que l'IA sait de nous, et ce qu'elle en fait</h1>
+    <p class="lede">
+        Chaque marché passe par trois analyses : une note, un chat, un rapport. Aucune ne devine quoi que ce soit :
+        elles lisent ce que vous avez écrit dans <a href="{{ path('app_product_list') }}">Produits</a> et
+        <a href="{{ path('app_competence') }}">Compétences</a>, plus l'annonce et les pièces du marché.
+    </p>
+
+    {# ============ Le film ============ #}
+    <div class="film" id="aide-film" style="--scene-time: 10s" role="group" aria-label="Le parcours d'un marché, en cinq étapes">
+        <div class="film-segs">
+            {% for label in ['Détection', 'Tri', 'Note', 'Chat', 'Rapport'] %}
+                <button type="button" class="film-seg" aria-label="Étape {{ loop.index }} : {{ label }}" title="{{ label }}"><i><span></span></i></button>
+            {% endfor %}
+        </div>
+
+        <div class="film-stage">
+            {# --- 1. Détection --- #}
+            <section class="film-scene is-active">
+                <div class="scene-visual v-detect">
+                    <div class="v-row">
+                        <div class="v-box pop">
+                            <b>Mots-clés de vos produits</b>
+                            <div class="v-chips">
+                                {% for mot in exempleMotsCles %}
+                                    <span class="v-chip pop" style="--d: {{ 0.4 + loop.index0 * 0.35 }}">{{ mot }}</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <i class="fas fa-arrow-right v-arrow pop" style="--d: 2.8"></i>
+                        <div class="v-box pop" style="--d: 3.2">
+                            <b>Annonces du BOAMP</b>
+                            <div class="v-avis">
+                                {% for hit in [0, 1, 0, 0, 1, 0, 1, 0] %}
+                                    <span{% if hit %} class="hit" style="--d: {{ 4.4 + loop.index0 * 0.25 }}"{% endif %}></span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="scene-text">
+                    <span class="scene-step">1 · Chaque jour</span>
+                    <h3>Vos mots-clés vont chercher les marchés</h3>
+                    <p>Les mots-clés de toutes les fiches produits, <strong>50 au plus</strong>, interrogent le BOAMP.</p>
+                    <p>Un marché qui ne contient aucun de ces mots <strong>n'arrive jamais jusqu'à nous</strong>, quelle que soit sa pertinence.</p>
+                </div>
+            </section>
+
+            {# --- 2. Tri --- #}
+            <section class="film-scene" aria-hidden="true">
+                <div class="scene-visual">
+                    <div class="v-tri">
+                        <div class="v-tiles">
+                            {% for etat in ['late', 'keep', 'done', 'late', 'keep', 'keep', 'done', 'late', 'keep', 'done', 'late', 'keep'] %}
+                                <span class="{{ etat }}">{% if etat == 'keep' %}<i class="fas fa-check"></i>{% endif %}</span>
+                            {% endfor %}
+                        </div>
+                        <ul>
+                            <li class="pop" style="--d: 1.6"><i class="fas fa-hourglass-end"></i>Date limite dans moins de 30 jours : écarté</li>
+                            <li class="pop" style="--d: 3.4"><i class="fas fa-clock-rotate-left"></i>Déjà noté lors d'un passage précédent : pas renoté</li>
+                            <li class="pop ok" style="--d: 5.2"><i class="fas fa-check"></i>Les autres partent à la notation, 30 par passage</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="scene-text">
+                    <span class="scene-step">2 · Avant l'IA</span>
+                    <h3>Un premier tri, sans intelligence</h3>
+                    <p>Seuls restent les marchés qui laissent <strong>au moins 30 jours</strong> pour répondre.</p>
+                    <p>Un marché déjà noté <strong>n'est pas renoté tout seul</strong> : après un réglage, il faut le requalifier.</p>
+                </div>
+            </section>
+
+            {# --- 3. Note --- #}
+            <section class="film-scene" aria-hidden="true">
+                <div class="scene-visual v-note">
+                    <div class="v-row">
+                        <div class="v-inputs">
+                            <div class="v-input pop" style="--c: var(--a-vous); --d: .3"><b>Nos compétences</b><small>et ce que nous ne faisons pas</small></div>
+                            <div class="v-input pop" style="--c: var(--a-boamp); --d: 1"><b>L'annonce</b><small>2 000 premiers caractères</small></div>
+                            <div class="v-input pop" style="--c: var(--a-vous); --d: 1.7"><b>Chaque produit, en résumé</b><small>nom, 300 caractères, mots-clés, secteurs</small></div>
+                        </div>
+                        <i class="fas fa-arrow-right v-arrow pop" style="--d: 2.5"></i>
+                        <div class="v-gauge pop" style="--d: 2.9"><div><span><b>85</b><small>priorité A</small></span></div></div>
+                    </div>
+                </div>
+                <div class="scene-text">
+                    <span class="scene-step">3 · La note</span>
+                    <h3>Une lecture rapide, sur peu de texte</h3>
+                    <p>Pour noter, l'IA ne lit <strong>ni la fiche complète ni les pièces du marché</strong>.</p>
+                    <p>Ce qui compte tient en quelques lignes : la description courte, les mots-clés, les secteurs, et vos compétences.</p>
+                </div>
+            </section>
+
+            {# --- 4. Chat --- #}
+            <section class="film-scene" aria-hidden="true">
+                <div class="scene-visual">
+                    <div class="v-chat">
+                        <div class="v-bubble me pop" style="--d: .3">Faut-il être présent sur site ?</div>
+                        <div class="v-tools">
+                            <span class="pop" style="--d: 1.6"><i class="fas fa-magnifying-glass"></i>cherche « présence sur site » dans les pièces</span>
+                            <span class="pop" style="--d: 2.9"><i class="fas fa-file-lines"></i>ouvre la fiche d'un produit</span>
+                        </div>
+                        <div class="v-bubble ia pop" style="--d: 4.4">Oui : un comité mensuel dans les locaux de l'acheteur, d'après le CCAP. <small class="text-muted">(exemple)</small></div>
+                    </div>
+                </div>
+                <div class="scene-text">
+                    <span class="scene-step">4 · Le chat</span>
+                    <h3>Là, elle va chercher dans les pièces</h3>
+                    <p>Dans le chat, l'IA <strong>fouille les documents déposés</strong> sur le marché et peut ouvrir une fiche produit en entier.</p>
+                    <p>Pas de pièces déposées, pas de réponse précise : elle n'a alors que l'annonce.</p>
+                </div>
+            </section>
+
+            {# --- 5. Rapport --- #}
+            <section class="film-scene" aria-hidden="true">
+                <div class="scene-visual">
+                    <div class="v-report pop">
+                        <ol>
+                            {% for section in sections %}
+                                <li class="pop" style="--d: {{ 0.5 + loop.index0 * 0.5 }}"><span>{{ '%02d'|format(loop.index) }}</span>{{ section }}</li>
+                            {% endfor %}
+                        </ol>
+                        <div class="v-stamp">GO CONDITIONNEL</div>
+                    </div>
+                </div>
+                <div class="scene-text">
+                    <span class="scene-step">5 · Le rapport</span>
+                    <h3>Dix sections, un verdict</h3>
+                    <p>Le rapport pèse le pour et le contre, puis tranche : <strong>GO, GO conditionnel ou NO-GO</strong>.</p>
+                    <p>Il s'appuie sur les pièces, les fiches produits et les messages du chat que vous avez gardés étoilés.</p>
+                </div>
+            </section>
+        </div>
+
+        <div class="film-bar">
+            <button type="button" data-film="prev" aria-label="Étape précédente" title="Étape précédente"><i class="fas fa-backward-step"></i></button>
+            <button type="button" data-film="toggle" aria-label="Mettre en pause" title="Pause"><i class="fas fa-pause"></i></button>
+            <button type="button" data-film="next" aria-label="Étape suivante" title="Étape suivante"><i class="fas fa-forward-step"></i></button>
+            <span class="film-count" aria-live="polite"></span>
+        </div>
+    </div>
+
+    {# ============ Ce que l'IA a sous les yeux ============ #}
+    <section class="bloc">
+        <h2>Ce que l'IA a sous les yeux, analyse par analyse</h2>
+        <p class="intro">Les trois analyses ne lisent pas la même chose. Avant de retoucher un contenu, regardez laquelle le lit.</p>
+        <div class="legende">
+            <span class="qui qui-vous">Vous l'écrivez</span>
+            <span class="qui qui-boamp">Vient de l'annonce</span>
+            <span class="qui qui-auto">Calculé par l'application</span>
+        </div>
+
+        <ul class="nav nav-pills" role="tablist">
+            {% for cle, vue in vues %}
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link{{ loop.first ? ' active' }}" id="vue-{{ cle }}-tab" data-bs-toggle="pill" data-bs-target="#vue-{{ cle }}" type="button" role="tab" aria-controls="vue-{{ cle }}" aria-selected="{{ loop.first ? 'true' : 'false' }}">
+                        <i class="fas {{ vue.icon }} fa-fw"></i> {{ vue.label }}
+                    </button>
+                </li>
+            {% endfor %}
+        </ul>
+        <div class="tab-content">
+            {% for cle, vue in vues %}
+                <div class="tab-pane fade{{ loop.first ? ' show active' }}" id="vue-{{ cle }}" role="tabpanel" aria-labelledby="vue-{{ cle }}-tab" tabindex="0">
+                    <p class="vue-resume">{{ vue.resume }}</p>
+                    <div class="vue-grid">
+                        {% for groupe in vue.groupes %}
+                            <div class="vue-col {{ groupe.type }}">
+                                <h3>
+                                    <i class="fas {{ {recu: 'fa-inbox', cherche: 'fa-magnifying-glass', absent: 'fa-eye-slash', rendu: 'fa-reply'}[groupe.type] }}"></i>
+                                    {{ groupe.titre }}
+                                </h3>
+                                <ul>
+                                    {% for item in groupe.items %}
+                                        <li>
+                                            <b>{{ item.t }}</b>
+                                            {% if item.qui is defined %}
+                                                <span class="qui qui-{{ item.qui }}">{{ {vous: 'Vous l\'écrivez', boamp: 'Vient de l\'annonce', auto: 'Calculé par l\'application'}[item.qui] }}</span>
+                                            {% endif %}
+                                            <p>{{ item.d }}</p>
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    {# ============ Lire une note ============ #}
+    <section class="bloc">
+        <h2>Lire une note</h2>
+        <p class="intro">
+            L'IA note chaque produit sur 100 face au marché, en cinq sous-notes visibles dans l'onglet produits de la fiche du marché.
+            La note du marché reprend celle du meilleur produit, avec un léger bonus quand plusieurs produits atteignent 50.
+            Un seul produit bien placé suffit donc à faire monter un marché.
+        </p>
+        <div class="bareme" role="img" aria-label="Barème d'un produit : fonctionnel 40 points, métier 20, technique 20, commercial 10, complexité 10">
+            <div style="--w: 40; --k: 55%"><b>40</b><span>Fonctionnel : le produit répond-il au besoin ?</span></div>
+            <div style="--w: 20; --k: 40%"><b>20</b><span>Métier</span></div>
+            <div style="--w: 20; --k: 40%"><b>20</b><span>Technique</span></div>
+            <div style="--w: 10; --k: 25%"><b>10</b><span>Commercial</span></div>
+            <div style="--w: 10; --k: 25%"><b>10</b><span>Complexité</span></div>
+        </div>
+        <div class="prio">
+            <div><b>A</b>80 et plus</div>
+            <div><b>B</b>de 60 à 79</div>
+            <div><b>C</b>moins de 60</div>
+        </div>
+        <p class="rappel">
+            Une note est une appréciation, pas un calcul : relancée sur le même marché, l'IA peut rendre quelques points de plus ou de moins.
+            Fiez-vous à l'ordre de grandeur et à l'explication, pas au point près.
+        </p>
+    </section>
+
+    {# ============ Leviers ============ #}
+    <section class="bloc">
+        <h2>Vos réglages, et ce qu'ils changent</h2>
+        <p class="intro">Sept contenus sont entre vos mains. Chacun agit sur une ou plusieurs analyses.</p>
+        <div class="leviers">
+            {% for levier in leviers %}
+                <div class="levier">
+                    <h3><i class="fas {{ levier.icon }}"></i>{{ levier.t }}</h3>
+                    <div class="effets">{% for effet in levier.effets %}<span>{{ effet }}</span>{% endfor %}</div>
+                    <p>{{ levier.d }}</p>
+                    <a href="{{ path(levier.route) }}">{{ levier.ou }} <i class="fas fa-arrow-right fa-xs"></i></a>
+                </div>
+            {% endfor %}
+        </div>
+        <p class="rappel">
+            <strong>Un réglage ne change pas les notes déjà données.</strong>
+            Pour en voir l'effet sur un marché, ouvrez sa fiche et cliquez sur <i class="fas fa-sync-alt"></i> <strong>Requalifier</strong>.
+            Les nouveaux marchés, eux, en profitent dès le passage suivant.
+        </p>
+    </section>
+
+    {# ============ Diagnostic ============ #}
+    {% set aRevoir = diagnostic.checks|filter(c => not c.ok)|length %}
+    <section class="bloc">
+        <h2>Où en sont vos contenus aujourd'hui</h2>
+        <p class="intro">
+            {% if aRevoir == 0 %}
+                Rien à signaler : tout ce que l'IA attend est renseigné.
+            {% else %}
+                {{ aRevoir }} point{{ aRevoir > 1 ? 's' }} à revoir sur {{ diagnostic.checks|length }}. Cette liste est recalculée à chaque ouverture de la page.
+            {% endif %}
+        </p>
+        <div class="diag-chiffres">
+            <div><b>{{ diagnostic.products }}</b><span>produit{{ diagnostic.products > 1 ? 's' }}</span></div>
+            <div><b>{{ diagnostic.keywords|length }}</b><span>mots-clés distincts{% if diagnostic.keywords|length > 50 %} (50 transmis au BOAMP){% endif %}</span></div>
+            <div><b>{{ diagnostic.competences.savoir_faire + diagnostic.competences.offre }}</b><span>savoir-faire et offres</span></div>
+            <div><b>{{ diagnostic.competences.exclusion }}</b><span>exclusion{{ diagnostic.competences.exclusion > 1 ? 's' }}</span></div>
+        </div>
+        <ul class="diag">
+            {% for check in diagnostic.checks %}
+                <li class="{{ check.ok ? 'ok' : 'ko' }}">
+                    <i class="fas {{ check.ok ? 'fa-circle-check' : 'fa-triangle-exclamation' }}" aria-hidden="true"></i>
+                    <div>
+                        <b>{{ check.title }}</b>
+                        <span class="visually-hidden">{{ check.ok ? ' : conforme' : ' : à revoir' }}</span>
+                        {% if not check.ok %}
+                            <p>{{ check.detail }}</p>
+                            <div class="items">{% for item in check.items %}<span>{{ item }}</span>{% endfor %}</div>
+                        {% endif %}
+                    </div>
+                    {% if not check.ok %}<a href="{{ path(check.route) }}" class="btn btn-sm btn-outline-warning">Corriger</a>{% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    {# ============ Questions fréquentes ============ #}
+    <section class="bloc">
+        <h2>Quand quelque chose étonne</h2>
+        <div class="accordion mt-3" id="aide-faq">
+            {% for qr in [
+                {q: 'J\'ai corrigé une fiche produit, la note du marché n\'a pas bougé.',
+                 r: 'Les notes déjà données ne sont jamais recalculées toutes seules. Ouvrez la fiche du marché et cliquez sur « Requalifier » : la note est refaite avec vos contenus du moment.'},
+                {q: 'Un marché qui nous concerne n\'est jamais apparu.',
+                 r: 'Trois causes possibles. Aucun mot-clé de nos produits ne figure dans son objet : ajoutez le terme que l\'acheteur emploie. Sa date limite tombe dans moins de 30 jours : il est écarté d\'office. Ou il attend son tour : 30 marchés sont notés à chaque passage quotidien.'},
+                {q: 'Un marché hors sujet reçoit une bonne note.',
+                 r: 'L\'IA a rapproché l\'annonce d\'un produit sur la foi de quelques mots. Précisez la description courte du produit concerné, et ajoutez une ligne dans « Ce que nous ne faisons pas » pour nommer le métier que nous n\'exerçons pas. Requalifiez ensuite le marché pour vérifier.'},
+                {q: 'Dans le chat, l\'IA répond qu\'elle ne trouve pas l\'information.',
+                 r: 'Elle ne lit que les pièces déposées sur la fiche du marché, une fois indexées. Vérifiez dans l\'onglet des documents indexés que le règlement, le CCAP et le CCTP y figurent bien.'},
+                {q: 'Le rapport ne tient pas compte de ce qui s\'est dit dans le chat.',
+                 r: 'Il reprend uniquement les messages qui portent une étoile, dans la limite des 50 derniers. Vérifiez que l\'échange utile est étoilé, puis générez un nouveau rapport.'},
+                {q: 'Le rapport dit « Non communiqué » partout.',
+                 r: 'C\'est voulu : l\'IA a pour consigne d\'écrire qu\'une information manque plutôt que de l\'inventer. Le plus souvent, les pièces du marché n\'ont pas été déposées avant la génération.'},
+            ] %}
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#aide-faq-{{ loop.index }}" aria-expanded="false" aria-controls="aide-faq-{{ loop.index }}">{{ qr.q }}</button>
+                    </h3>
+                    <div id="aide-faq-{{ loop.index }}" class="accordion-collapse collapse" data-bs-parent="#aide-faq">
+                        <div class="accordion-body">{{ qr.r }}</div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block localscript %}
+<script>
+(function () {
+    var film = document.getElementById('aide-film');
+    if (!film) return;
+
+    var scenes = film.querySelectorAll('.film-scene');
+    var segs = film.querySelectorAll('.film-seg');
+    var toggle = film.querySelector('[data-film="toggle"]');
+    var count = film.querySelector('.film-count');
+    var current = 0;
+    // Sans animation, pas de défilement automatique : on navigue à la main.
+    var isStatic = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function setPaused(paused) {
+        film.classList.toggle('is-paused', paused);
+        var ended = film.classList.contains('is-ended');
+        toggle.innerHTML = '<i class="fas ' + (ended ? 'fa-rotate-left' : (paused ? 'fa-play' : 'fa-pause')) + '"></i>';
+        var label = ended ? 'Revoir depuis le début' : (paused ? 'Lire' : 'Mettre en pause');
+        toggle.setAttribute('aria-label', label);
+        toggle.title = label;
+    }
+
+    function show(index) {
+        current = (index + scenes.length) % scenes.length;
+        film.classList.remove('is-ended');
+        scenes.forEach(function (scene) { scene.classList.remove('is-active'); scene.setAttribute('aria-hidden', 'true'); });
+        segs.forEach(function (seg, k) { seg.classList.remove('is-active'); seg.classList.toggle('is-done', k < current); });
+        // Recalcul forcé : sans lui, rejouer la même scène ne relance pas ses animations.
+        void film.offsetWidth;
+        scenes[current].classList.add('is-active');
+        scenes[current].removeAttribute('aria-hidden');
+        segs[current].classList.add('is-active');
+        count.textContent = (current + 1) + ' / ' + scenes.length;
+    }
+
+    segs.forEach(function (seg, k) {
+        seg.addEventListener('click', function () { show(k); setPaused(false); });
+        seg.querySelector('span').addEventListener('animationend', function () {
+            if (k !== current) return;
+            if (current < scenes.length - 1) {
+                show(current + 1);
+            } else {
+                seg.classList.add('is-done');
+                film.classList.add('is-ended');
+                setPaused(true);
+            }
+        });
+    });
+
+    film.querySelector('[data-film="prev"]').addEventListener('click', function () { show(current - 1); setPaused(false); });
+    film.querySelector('[data-film="next"]').addEventListener('click', function () { show(current + 1); setPaused(false); });
+    toggle.addEventListener('click', function () {
+        if (film.classList.contains('is-ended')) {
+            show(0);
+            setPaused(false);
+        } else {
+            setPaused(!film.classList.contains('is-paused'));
+        }
+    });
+
+    if (isStatic) {
+        film.classList.add('is-static');
+        toggle.hidden = true;
+    }
+    show(0);
+    setPaused(false);
+
+    // Le film ne tourne pas hors de l'écran : il reprend quand on y revient.
+    if ('IntersectionObserver' in window && !isStatic) {
+        var userPaused = false;
+        toggle.addEventListener('click', function () { userPaused = film.classList.contains('is-paused'); });
+        new IntersectionObserver(function (entries) {
+            if (film.classList.contains('is-ended') || userPaused) return;
+            setPaused(!entries[0].isIntersecting);
+        }, { threshold: 0.35 }).observe(film);
+    }
+})();
+</script>
+{% endblock %}

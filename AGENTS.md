@@ -32,6 +32,7 @@ PHP appelle l'agent par `AgentJobClient` (`http://127.0.0.1:8000`). L'agent rapp
 | Rapport de positionnement | `MarketReportService`, `agent-go/internal/flow/report.go` |
 | Chat | `MarketChatController`, `AgentService`, `agent-go/internal/flow/chat.go` |
 | Consultation des prompts (lecture seule) | `ScoringPromptController`, `/admin/scoring-prompt` |
+| Page d'aide « Comprendre l'IA » | `HelpController` (`/user/aide`), `templates/help/analyse.html.twig`, `ContentDiagnostic` |
 | Traits de contrôleur | `src/Controller/Trait/` (`LayoutRenderTrait`, `CrudDeleteTrait`) |
 
 Routes : `/user/...` pour les utilisateurs connectés, `/admin/...` pour les administrateurs.
@@ -106,6 +107,7 @@ Vérifier l'IA de bout en bout : `docker compose exec nineboamp bin/console app:
 - Tout fichier `.md` posé dans `src/DataFixtures/data/scoring/` apparaît dans `/admin/scoring-prompt`.
 - Un service qui appelle le LLM se teste avec `AiService` simulé (modèle : `tests/Service/ProductMetadataExtractorTest.php`).
 - Mettre à jour [doc/ai.md](doc/ai.md) quand un prompt ou un placeholder change.
+- La page d'aide `/user/aide` affiche en dur les longueurs lues par l'IA (300, 2 000, 4 000 caractères…) : quand l'une change, corriger ensemble le gabarit, `ContentDiagnostic` et [doc/analyses.md](doc/analyses.md), qui liste où chacune est définie.
 
 ## À ne pas toucher
 

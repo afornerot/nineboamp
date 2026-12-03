@@ -30,7 +30,12 @@ class CompetenceType extends AbstractType
             ])
             ->add('label', TextareaType::class, [
                 'label' => 'Libellé',
-                'attr' => ['rows' => 3],
+                // Compteur non bloquant : include/char_counter.html.twig.
+                'attr' => [
+                    'rows' => 3,
+                    'data-counter-limit' => Competence::LABEL_MAX_LENGTH,
+                    'data-counter-reason' => 'Au-delà, l\'enregistrement est refusé : chaque ligne est relue par l\'IA à chaque analyse et doit porter une seule idée.',
+                ],
                 'help' => 'Une seule compétence ou exclusion par élément. Les retours à la ligne sont remplacés par des espaces dans le texte transmis à l\'IA.',
             ])
             ->add('position', IntegerType::class, [

@@ -1,0 +1,47 @@
+{#
+    Compteur de caractères non bloquant. À inclure dans le bloc localscript d'un formulaire.
+    Un champ est suivi s'il porte data-counter-limit (nombre) ; data-counter-reason dit
+    pourquoi la limite existe, et s'affiche en permanence sous le champ.
+    Après une modification du champ par script, émettre un événement « input » pour rafraîchir.
+#}
+<style>
+    .char-counter { display: block; margin-top: .25rem; }
+    .char-counter b { font-variant-numeric: tabular-nums; color: inherit; }
+    .char-counter.is-over b { color: var(--bs-warning); }
+</style>
+<script>
+(function () {
+    function attach(field) {
+        var limit = parseInt(field.dataset.counterLimit, 10);
+        if (!limit) return;
+
+        var counter = document.createElement('small');
+        counter.className = 'form-text text-muted char-counter';
+        counter.id = field.id + '_counter';
+        var count = document.createElement('b');
+        // aria-live : l'état n'est annoncé qu'au franchissement de la limite, pas à chaque frappe.
+        var state = document.createElement('span');
+        state.setAttribute('aria-live', 'polite');
+        counter.append(count, state, document.createTextNode(' ' + (field.dataset.counterReason || '')));
+        field.insertAdjacentElement('afterend', counter);
+        field.setAttribute('aria-describedby', ((field.getAttribute('aria-describedby') || '') + ' ' + counter.id).trim());
+
+        var format = new Intl.NumberFormat('fr-FR');
+        function refresh() {
+            // Array.from compte les caractères comme mb_strlen côté PHP (un emoji = 1).
+            var length = Array.from(field.value).length;
+            var over = length > limit;
+            count.textContent = format.format(length) + ' / ' + format.format(limit) + ' caractères';
+            var text = over ? ', limite dépassée.' : '.';
+            if (state.textContent !== text) { state.textContent = text; }
+            counter.classList.toggle('is-over', over);
+        }
+        field.addEventListener('input', refresh);
+        refresh();
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('[data-counter-limit]').forEach(attach);
+    });
+})();
+</script>

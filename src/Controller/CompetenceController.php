@@ -28,7 +28,7 @@ class CompetenceController extends AbstractController
     ) {
     }
 
-    #[Route('/admin/competence', name: 'app_admin_competence')]
+    #[Route('/user/competence', name: 'app_competence')]
     public function list(Request $request, CompanyContextBuilder $contextBuilder, CompetenceSuggester $suggester): Response
     {
         // Une suggestion ajoutée entre-temps (à la main, depuis un autre onglet)
@@ -41,8 +41,9 @@ class CompetenceController extends AbstractController
         }
 
         return $this->renderLayout('competence/list.html.twig', 'Compétences de l\'entreprise', [
-            'routesubmit' => 'app_admin_competence_submit',
-            'routeupdate' => 'app_admin_competence_update',
+            'usesidebar' => false,
+            'routesubmit' => 'app_competence_submit',
+            'routeupdate' => 'app_competence_update',
             'competences' => $this->competenceRepository->findBy([], ['position' => 'ASC', 'id' => 'ASC']),
             'categories' => Competence::CATEGORIES,
             'preview' => $contextBuilder->build(),
@@ -55,13 +56,13 @@ class CompetenceController extends AbstractController
      * Rien n'est enregistré en base : les propositions sont gardées en session
      * pour rester affichées pendant qu'on les ajoute une à une.
      */
-    #[Route('/admin/competence/suggest', name: 'app_admin_competence_suggest', methods: ['POST'])]
+    #[Route('/user/competence/suggest', name: 'app_competence_suggest', methods: ['POST'])]
     public function suggest(Request $request, CompetenceSuggester $suggester): Response
     {
         if (!$this->isCsrfTokenValid('suggest-competence', (string) $request->request->get('_csrf_token'))) {
             $this->addFlash('error', 'Token CSRF invalide — suggestion non lancée.');
 
-            return $this->redirectToRoute('app_admin_competence');
+            return $this->redirectToRoute('app_competence');
         }
 
         // Libérer le verrou de session pendant l'appel LLM, pour ne pas bloquer
@@ -80,13 +81,13 @@ class CompetenceController extends AbstractController
             $this->addFlash('error', $e->getMessage());
         }
 
-        return $this->redirectToRoute('app_admin_competence');
+        return $this->redirectToRoute('app_competence');
     }
 
     /**
      * Écarte une suggestion (paramètre key) ou toutes (sans paramètre).
      */
-    #[Route('/admin/competence/suggest/dismiss', name: 'app_admin_competence_suggest_dismiss', methods: ['POST'])]
+    #[Route('/user/competence/suggest/dismiss', name: 'app_competence_suggest_dismiss', methods: ['POST'])]
     public function dismissSuggestion(Request $request): Response
     {
         if ($this->isCsrfTokenValid('suggest-competence', (string) $request->request->get('_csrf_token'))) {
@@ -98,7 +99,7 @@ class CompetenceController extends AbstractController
             }
         }
 
-        return $this->redirectToRoute('app_admin_competence');
+        return $this->redirectToRoute('app_competence');
     }
 
     private function forgetSuggestion(Request $request, string $key): void
@@ -110,7 +111,7 @@ class CompetenceController extends AbstractController
         }
     }
 
-    #[Route('/admin/competence/submit', name: 'app_admin_competence_submit')]
+    #[Route('/user/competence/submit', name: 'app_competence_submit')]
     public function submit(Request $request): Response
     {
         $competence = new Competence();
@@ -135,22 +136,23 @@ class CompetenceController extends AbstractController
             $this->em->flush();
             $this->forgetSuggestion($request, $suggestionKey);
 
-            return $this->redirectToRoute('app_admin_competence');
+            return $this->redirectToRoute('app_competence');
         }
 
         return $this->renderLayout('competence/edit.html.twig', 'Création Compétence', [
-            'routecancel' => 'app_admin_competence',
+            'usesidebar' => false,
+            'routecancel' => 'app_competence',
             'mode' => 'submit',
             'form' => $form,
         ]);
     }
 
-    #[Route('/admin/competence/update/{id}', name: 'app_admin_competence_update')]
+    #[Route('/user/competence/update/{id}', name: 'app_competence_update')]
     public function update(int $id, Request $request): Response
     {
         $competence = $this->competenceRepository->find($id);
         if (!$competence) {
-            return $this->redirectToRoute('app_admin_competence');
+            return $this->redirectToRoute('app_competence');
         }
 
         $form = $this->createForm(CompetenceType::class, $competence, ['mode' => 'update']);
@@ -158,28 +160,29 @@ class CompetenceController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             $this->em->flush();
 
-            return $this->redirectToRoute('app_admin_competence');
+            return $this->redirectToRoute('app_competence');
         }
 
         return $this->renderLayout('competence/edit.html.twig', 'Modification Compétence', [
-            'routecancel' => 'app_admin_competence',
-            'routedelete' => 'app_admin_competence_delete',
+            'usesidebar' => false,
+            'routecancel' => 'app_competence',
+            'routedelete' => 'app_competence_delete',
             'mode' => 'update',
             'form' => $form,
         ]);
     }
 
-    #[Route('/admin/competence/delete/{id}', name: 'app_admin_competence_delete', methods: ['POST'])]
+    #[Route('/user/competence/delete/{id}', name: 'app_competence_delete', methods: ['POST'])]
     public function delete(int $id, Request $request): Response
     {
         $competence = $this->competenceRepository->find($id);
         if (!$competence) {
-            return $this->redirectToRoute('app_admin_competence');
+            return $this->redirectToRoute('app_competence');
         }
 
         return $this->deleteEntity($request, $competence, $id, 'delete-competence', 'compétence', $this->em, [
-            'list' => 'app_admin_competence',
-            'update' => 'app_admin_competence_update',
+            'list' => 'app_competence',
+            'update' => 'app_competence_update',
         ]);
     }
 }

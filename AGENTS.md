@@ -21,7 +21,7 @@ PHP appelle l'agent par `AgentJobClient` (`http://127.0.0.1:8000`). L'agent rapp
 |---|---|
 | Entités | `src/Entity/` (`Product`, `Market`, `MarketProduct`, `MarketReport`, `MarketChatMessage`, `Cron`, `User`, `Groupe`) |
 | Catalogue produits | `Product` (`name`, `description`, `keywords`, `sectors`, `fiche` en Markdown), `ProductController`, `ProductType`, `templates/product/` |
-| Compétences de l'entreprise | `Competence`, `CompetenceController` (`/admin/competence`), `CompanyContextBuilder`, `CompetenceSeeder` |
+| Compétences de l'entreprise | `Competence`, `CompetenceController` (`/user/competence`), `CompanyContextBuilder`, `CompetenceSeeder` |
 | Fiches produits initiales | `src/DataFixtures/data/products/*.md` |
 | Prompts LLM | `src/DataFixtures/data/scoring/*.md` (en-tête YAML : `temperature`, `max_tokens`…) |
 | Chargement des prompts | PHP : `PromptLoader` ; Go : `agent-go/internal/prompts/prompts.go` |

@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Logique partagée des suppressions admin : validation CSRF + flush + flash
+ * Logique partagée des suppressions : validation CSRF + flush + flash
  * générique avec log d'exception (jamais le message brut à l'utilisateur).
  */
 trait CrudDeleteTrait

@@ -5,11 +5,11 @@
 {% block body %}
     <h1>{{title}}</h1>
     <p class="text-muted">
-        Ces éléments décrivent l'entreprise à l'IA. Ils sont insérés dans les prompts de scoring, de rapport et de chat
-        à la place de <code>{{ '{{competences}}' }}</code>. Une modification s'applique dès le prochain appel.
+        Ces éléments décrivent l'entreprise à l'IA, qui s'en sert pour noter les marchés, rédiger les rapports
+        et répondre dans le chat. Une modification s'applique dès le prochain appel.
     </p>
     <a href="{{ path(routesubmit) }}" class="btn btn-success">Ajouter</a>
-    <form method="post" action="{{ path('app_admin_competence_suggest') }}" class="d-inline ms-1" onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').innerHTML = '<i class=&quot;fas fa-spinner fa-spin&quot;></i> Analyse du catalogue…';">
+    <form method="post" action="{{ path('app_competence_suggest') }}" class="d-inline ms-1" onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').innerHTML = '<i class=&quot;fas fa-spinner fa-spin&quot;></i> Analyse du catalogue…';">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token('suggest-competence') }}">
         <button type="submit" class="btn btn-outline-primary" title="L'IA lit les fiches produits et propose des compétences ou des exclusions manquantes. Rien n'est enregistré sans validation."><i class="fas fa-magic"></i> Suggérer depuis le catalogue</button>
     </form>
@@ -22,7 +22,7 @@
         <div class="card mt-3 border-primary">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span>Suggestions de l'IA, à relire avant ajout</span>
-                <form method="post" action="{{ path('app_admin_competence_suggest_dismiss') }}">
+                <form method="post" action="{{ path('app_competence_suggest_dismiss') }}">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('suggest-competence') }}">
                     <button type="submit" class="btn btn-sm btn-outline-secondary">Fermer</button>
                 </form>
@@ -37,7 +37,7 @@
                                 <tr>
                                     <td width="190px" class="text-nowrap">
                                         <a href="{{ path(routesubmit, {suggestion: key}) }}" class="btn btn-sm btn-success">Ajouter</a>
-                                        <form method="post" action="{{ path('app_admin_competence_suggest_dismiss') }}" class="d-inline">
+                                        <form method="post" action="{{ path('app_competence_suggest_dismiss') }}" class="d-inline">
                                             <input type="hidden" name="_csrf_token" value="{{ csrf_token('suggest-competence') }}">
                                             <input type="hidden" name="key" value="{{ key }}">
                                             <button type="submit" class="btn btn-sm btn-outline-secondary">Ignorer</button>

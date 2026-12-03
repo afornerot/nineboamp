@@ -167,12 +167,12 @@ entrée dont le produit est introuvable est ignorée et journalisée en `warning
 
 Le contexte entreprise (présentation, savoir-faire, offre, « ce que nous ne
 faisons pas ») n'est plus écrit dans les prompts : il est géré en base (entité
-`Competence`) depuis `/admin/competence` et inséré à la place de
+`Competence`) depuis `/user/competence` et inséré à la place de
 `{{competences}}` dans `scoring.role.md`, `report.system.md` et
 `chat.context.md`.
 
 - `CompanyContextBuilder::build()` rend les compétences actives en Markdown,
-  par catégorie puis par ordre. L'écran d'administration en affiche l'aperçu.
+  par catégorie puis par ordre. L'écran des compétences en affiche l'aperçu.
 - PHP transmet ce texte à l'agent dans le champ `company_context` des requêtes
   `/chat`, `/score` et `/report` ; l'agent le substitue dans le prompt système.
   Une modification s'applique donc dès le prochain appel, sans redémarrage.

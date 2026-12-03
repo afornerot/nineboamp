@@ -71,6 +71,7 @@
 {% endblock %}
 
 {% block localscript %}
+    {% include 'include/char_counter.html.twig' %}
     <script>
         $(document).ready(function() {
             $("#product_name").focus();
@@ -128,6 +129,7 @@
                         }
                         Object.keys(fields).forEach(function (key) {
                             if (result.data[key]) { fields[key].value = result.data[key]; }
+                            fields[key].dispatchEvent(new Event('input'));
                         });
                         undo.hidden = false;
                         say('Proposition insérée dans le formulaire. Relisez-la, puis validez pour enregistrer.', 'text-success');
@@ -140,7 +142,10 @@
             });
 
             undo.addEventListener('click', function () {
-                Object.keys(fields).forEach(function (key) { fields[key].value = previous[key]; });
+                Object.keys(fields).forEach(function (key) {
+                    fields[key].value = previous[key];
+                    fields[key].dispatchEvent(new Event('input'));
+                });
                 previous = null;
                 undo.hidden = true;
                 say('Contenu d\'origine rétabli.', 'text-muted');

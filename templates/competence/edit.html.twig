@@ -29,6 +29,7 @@
 {% endblock %}
 
 {% block localscript %}
+    {% include 'include/char_counter.html.twig' %}
     <script>
         $(document).ready(function() {
             $("#competence_label").focus();

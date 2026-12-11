@@ -177,7 +177,7 @@ class OidcClient
             throw new AuthenticationException('OIDC: issuer id_token non correspondant.');
         }
 
-        if (isset($data['aud']) && $this->oidcClientId !== ($data['aud'][0] ?? $data['aud'])) {
+        if (isset($data['aud']) && $this->oidcClientId !== (is_array($data['aud']) ? ($data['aud'][0] ?? $data['aud']) : $data['aud'])) {
             throw new AuthenticationException('OIDC: audience id_token non correspondante.');
         }
 

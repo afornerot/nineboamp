@@ -1,9 +1,11 @@
 services:
   mariadb:
-    image: mariadb:11.4
+    image: mariadb:12.3
     container_name: nineboamp-mariadb
     restart: unless-stopped
     environment:
+      # Migration in-place 11.4 → 12.3 (mariadb-upgrade auto, users préservés).
+      MARIADB_AUTO_UPGRADE: "1"
       MYSQL_ROOT_PASSWORD: changeme
       MYSQL_DATABASE: nineboamp
       MYSQL_USER: nineboamp

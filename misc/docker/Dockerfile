@@ -1,5 +1,10 @@
 # Build stage pour l'agent Go (github.com/Bornholm/genai)
 FROM golang:1.25-alpine AS agentbuild
+# L'image golang:1.25-alpine n'est plus reconstruite en amont : ses paquets
+# système (busybox, openssl, zlib, musl) portent des CVE. On les met à jour au
+# build avant de compiler l'agent (le stage n'est pas embarqué dans l'image
+# finale, mais son empreinte reste scannée).
+RUN apk update && apk upgrade --no-cache
 WORKDIR /src
 COPY agent-go/go.mod agent-go/go.sum ./
 RUN go mod download

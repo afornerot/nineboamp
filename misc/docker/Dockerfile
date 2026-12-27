@@ -11,7 +11,7 @@ RUN go mod download
 COPY agent-go/ ./
 RUN CGO_ENABLED=0 go build -trimpath -o /out/nineagent ./cmd/nineagent
 
-FROM reg.cadoles.com/envole/nineapache:8.5
+FROM registry.terium.org/nine/nineapache:8.5
 
 USER root
 

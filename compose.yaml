@@ -27,7 +27,7 @@ services:
       dockerfile: ./misc/docker/Dockerfile
     container_name: nineboamp
     restart: unless-stopped
-    image: reg.cadoles.com/envole/nineboamp
+    image: registry.terium.org/nine/nineboamp
     # Le container tourne SANS privilèges, avec l'utilisateur `apache` de
     # l'image (UID 100, GID 101) : httpd écrit ainsi dans /var/log/apache2 et
     # n'a besoin d'aucun privilège. Les répertoires montés depuis l'hôte
